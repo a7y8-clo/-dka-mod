@@ -35,7 +35,7 @@ public class BoatRaceClient implements ClientModInitializer {
 
 			// Podmieniamy input gracza na nasz (bez mixinow -> bezpieczne dla Sodium).
 			if (!(client.player.input instanceof AutoBoatInput)) {
-				client.player.input = new AutoBoatInput(client.player.input);
+				client.player.input = new AutoBoatInput(client.options);
 			}
 
 			RaceManager.tick(client);

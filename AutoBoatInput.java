@@ -3,21 +3,23 @@ package dev.boatrace;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.input.Input;
+import net.minecraft.client.input.KeyboardInput;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.option.GameOptions;
 import net.minecraft.entity.vehicle.AbstractBoatEntity;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.util.PlayerInput;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec2f;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.World;
 
 /**
- * Autopilot lodki w stylu wyscigowym:
+ * Autopilot lodki w stylu wyscigowym. Dziedziczy po zwyklej klawiaturze
+ * (zeby chodzenie i reczne sterowanie dzialaly bez zmian) i tylko gdy
+ * autopilot jest wlaczony, a gracz plynie lodka, nadpisuje wejscie:
  *  - zawsze trzyma gaz (maks. predkosc),
  *  - skanuje wachlarz promieni i jedzie w strone NAJDALSZEGO wolnego punktu,
  *    co naturalnie sciaga zakrety (linia po wewnetrznej),
@@ -25,7 +27,7 @@ import net.minecraft.world.World;
  *    sasiednimi katami, wiec trzyma margines od band,
  *  - tlumi sterowanie predkoscia obrotu, zeby nie zygzakowac.
  */
-public class AutoBoatInput extends Input {
+public class AutoBoatInput extends KeyboardInput {
 	private static final int MAX_TURN_DEG = 84;
 	private static final int STEP_DEG = 6;
 	private static final double HALF_WIDTH = 0.75;   // polowa szerokosci sondowania
@@ -34,7 +36,6 @@ public class AutoBoatInput extends Input {
 	private static final double STRAIGHT_BIAS = 0.07; // preferencja jazdy prosto
 	private static final double HYSTERESIS_BONUS = 2.5;
 
-	private final Input delegate;
 	private final BlockPos.Mutable pos = new BlockPos.Mutable();
 
 	private float prevYaw;
@@ -42,16 +43,14 @@ public class AutoBoatInput extends Input {
 	private float prevTarget;
 	private boolean haveTarget = false;
 
-	public AutoBoatInput(Input delegate) {
-		this.delegate = delegate;
+	public AutoBoatInput(GameOptions options) {
+		super(options);
 	}
 
 	@Override
-	public void tick(boolean slowDown, float slowDownFactor) {
+	public void tick() {
 		// Najpierw normalna klawiatura (zeby reczne sterowanie dalej dzialalo).
-		delegate.tick(slowDown, slowDownFactor);
-		this.playerInput = delegate.playerInput;
-		this.movementVector = delegate.movementVector;
+		super.tick();
 
 		MinecraftClient mc = MinecraftClient.getInstance();
 		ClientPlayerEntity player = mc.player;
@@ -64,7 +63,7 @@ public class AutoBoatInput extends Input {
 		}
 
 		// S = reczny hamulec, autopilot oddaje stery na ten tick.
-		if (delegate.playerInput.backward()) return;
+		if (this.playerInput.backward()) return;
 
 		float yaw = boat.getYaw();
 		float yawRate = havePrevYaw ? MathHelper.wrapDegrees(yaw - prevYaw) : 0.0f;
@@ -82,7 +81,6 @@ public class AutoBoatInput extends Input {
 		boolean left = delta < -DEADZONE_DEG;
 
 		this.playerInput = new PlayerInput(true, false, left, right, false, false, false);
-		this.movementVector = new Vec2f(0.0f, 1.0f);
 	}
 
 	private float chooseYaw(World world, AbstractBoatEntity boat, float baseYaw, double look) {
